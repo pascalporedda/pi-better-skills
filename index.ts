@@ -32,10 +32,18 @@ interface MenuRow {
 	itemIndex: number | null;
 }
 
+function hasControlChar(data: string): boolean {
+	for (let i = 0; i < data.length; i++) {
+		const code = data.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) return true;
+	}
+	return false;
+}
+
 function extractPrintable(data: string): string | null {
 	const decoded = decodePrintableKey(data);
 	if (decoded !== undefined) return decoded;
-	if (data.length > 0 && !data.startsWith('\x1b') && !/[\x00-\x1f\x7f]/.test(data)) {
+	if (data.length > 0 && !data.startsWith('\x1b') && !hasControlChar(data)) {
 		return data;
 	}
 	return null;

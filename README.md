@@ -110,11 +110,12 @@ Configuration errors (invalid JSON, unknown keys, missing `skillsDir`, or a `tar
 
 ## Development
 
-Requires Node.js 22.19 or newer.
+The repo uses [Vite+](https://viteplus.dev) (`vp`) with pnpm. Node 26 is pinned in `.node-version`.
 
 ```bash
-pnpm install
-pnpm run check
+vp install
+vp check
+vp test run
 pi -e .
 ```
 

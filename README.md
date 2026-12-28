@@ -113,8 +113,8 @@ Configuration errors (invalid JSON, unknown keys, missing `skillsDir`, or a `tar
 Requires Node.js 22.19 or newer.
 
 ```bash
-npm install
-npm run check
+pnpm install
+pnpm run check
 pi -e .
 ```
 

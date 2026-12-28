@@ -1,9 +1,9 @@
-import { join } from "node:path";
+import { join } from 'node:path';
 import {
 	type ExtensionAPI,
 	type ExtensionCommandContext,
 	getAgentDir,
-} from "@earendil-works/pi-coding-agent";
+} from '@earendil-works/pi-coding-agent';
 import {
 	decodePrintableKey,
 	fuzzyFilter,
@@ -12,8 +12,8 @@ import {
 	matchesKey,
 	truncateToWidth,
 	wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
-import { checkSkillsDir, CONFIG_FILENAME, resolveConfig } from "./config.ts";
+} from '@earendil-works/pi-tui';
+import { checkSkillsDir, CONFIG_FILENAME, resolveConfig } from './config.ts';
 import {
 	applySkillChanges,
 	getCopiedPathsToDelete,
@@ -25,17 +25,25 @@ import {
 	type ProjectSkillsState,
 	type SkillEntry,
 	type TrackingState,
-} from "./skills.ts";
+} from './skills.ts';
 
 interface MenuRow {
 	text: string;
 	itemIndex: number | null;
 }
 
+function hasControlChar(data: string): boolean {
+	for (let i = 0; i < data.length; i++) {
+		const code = data.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) return true;
+	}
+	return false;
+}
+
 function extractPrintable(data: string): string | null {
 	const decoded = decodePrintableKey(data);
 	if (decoded !== undefined) return decoded;
-	if (data.length > 0 && !data.startsWith("\x1b") && !/[\x00-\x1f\x7f]/.test(data)) {
+	if (data.length > 0 && !data.startsWith('\x1b') && !hasControlChar(data)) {
 		return data;
 	}
 	return null;
@@ -48,7 +56,7 @@ function formatSummary(summary: ApplySummary, isGitRepo: boolean, targetDir: str
 			const detail: string[] = [];
 			if (summary.installedLocal > 0) detail.push(`${summary.installedLocal} local`);
 			if (summary.installedTracked > 0) detail.push(`${summary.installedTracked} tracked`);
-			parts.push(`installed ${summary.installed} (${detail.join(", ")})`);
+			parts.push(`installed ${summary.installed} (${detail.join(', ')})`);
 		} else {
 			parts.push(`installed ${summary.installed}`);
 		}
@@ -59,7 +67,7 @@ function formatSummary(summary: ApplySummary, isGitRepo: boolean, targetDir: str
 	if (summary.removed > 0) {
 		parts.push(`removed ${summary.removed}`);
 	}
-	return `Skills (${targetDir}): ${parts.join(", ")}`;
+	return `Skills (${targetDir}): ${parts.join(', ')}`;
 }
 
 async function openSkillsMenu(
@@ -83,7 +91,7 @@ async function openSkillsMenu(
 	];
 
 	const confirmed = await ctx.ui.custom<boolean>((tui, theme, _keybindings, done) => {
-		let mode: "list" | "filter" | "preview" = "list";
+		let mode: 'list' | 'filter' | 'preview' = 'list';
 		let installedOnly = false;
 		let filterText = initialFilter;
 		let cursor = 0;
@@ -94,8 +102,7 @@ async function openSkillsMenu(
 			const base = installedOnly
 				? orderedEntries.filter(
 						(entry) =>
-							initialInstalled.has(entry.skill.dirName) ||
-							working.has(entry.skill.dirName),
+							initialInstalled.has(entry.skill.dirName) || working.has(entry.skill.dirName),
 					)
 				: orderedEntries;
 
@@ -118,26 +125,23 @@ async function openSkillsMenu(
 		};
 
 		const formatRow = (entry: SkillEntry, idx: number, width: number): string => {
-			const pointer = idx === cursor ? theme.fg("accent", "> ") : "  ";
+			const pointer = idx === cursor ? theme.fg('accent', '> ') : '  ';
 			const tracking = working.get(entry.skill.dirName);
-			const checkbox =
-				tracking !== undefined ? theme.fg("success", "[x]") : theme.fg("dim", "[ ]");
+			const checkbox = tracking !== undefined ? theme.fg('success', '[x]') : theme.fg('dim', '[ ]');
 
-			let badge = "";
+			let badge = '';
 			if (state.project.isGitRepo && tracking !== undefined) {
 				badge =
-					tracking === "tracked"
-						? ` ${theme.fg("warning", "[tracked]")}`
-						: ` ${theme.fg("accent", "[local]")}`;
+					tracking === 'tracked'
+						? ` ${theme.fg('warning', '[tracked]')}`
+						: ` ${theme.fg('accent', '[local]')}`;
 			}
 
 			const nameLabel =
 				entry.skill.name !== entry.skill.dirName
-					? `${theme.bold(entry.skill.name)} ${theme.fg("dim", `(${entry.skill.dirName})`)}`
+					? `${theme.bold(entry.skill.name)} ${theme.fg('dim', `(${entry.skill.dirName})`)}`
 					: theme.bold(entry.skill.name);
-			const desc = entry.skill.description
-				? theme.fg("dim", ` - ${entry.skill.description}`)
-				: "";
+			const desc = entry.skill.description ? theme.fg('dim', ` - ${entry.skill.description}`) : '';
 
 			return truncateToWidth(`${pointer}${checkbox} ${nameLabel}${badge}${desc}`, width);
 		};
@@ -148,13 +152,16 @@ async function openSkillsMenu(
 			if (visible.length === 0) {
 				const emptyMsg =
 					installedOnly && !filterText.trim()
-						? "No library skills installed in this project yet. Press i to show all skills."
-						: "No matching skills.";
-				rows.push({ text: truncateToWidth(`  ${theme.fg("dim", emptyMsg)}`, width), itemIndex: null });
-			} else if (filterText.trim() !== "" || installedOnly) {
+						? 'No library skills installed in this project yet. Press i to show all skills.'
+						: 'No matching skills.';
+				rows.push({
+					text: truncateToWidth(`  ${theme.fg('dim', emptyMsg)}`, width),
+					itemIndex: null,
+				});
+			} else if (filterText.trim() !== '' || installedOnly) {
 				if (installedOnly) {
 					rows.push({
-						text: truncateToWidth(theme.fg("dim", `Installed (${visible.length})`), width),
+						text: truncateToWidth(theme.fg('dim', `Installed (${visible.length})`), width),
 						itemIndex: null,
 					});
 				}
@@ -163,12 +170,14 @@ async function openSkillsMenu(
 				});
 			} else {
 				const installedItems = visible.filter((entry) => initialInstalled.has(entry.skill.dirName));
-				const availableItems = visible.filter((entry) => !initialInstalled.has(entry.skill.dirName));
+				const availableItems = visible.filter(
+					(entry) => !initialInstalled.has(entry.skill.dirName),
+				);
 
 				let idx = 0;
 				if (installedItems.length > 0) {
 					rows.push({
-						text: truncateToWidth(theme.fg("dim", `Installed (${installedItems.length})`), width),
+						text: truncateToWidth(theme.fg('dim', `Installed (${installedItems.length})`), width),
 						itemIndex: null,
 					});
 					for (const entry of installedItems) {
@@ -176,13 +185,13 @@ async function openSkillsMenu(
 						idx++;
 					}
 					if (availableItems.length > 0) {
-						rows.push({ text: "", itemIndex: null });
+						rows.push({ text: '', itemIndex: null });
 					}
 				}
 
 				if (availableItems.length > 0) {
 					rows.push({
-						text: truncateToWidth(theme.fg("dim", `Available (${availableItems.length})`), width),
+						text: truncateToWidth(theme.fg('dim', `Available (${availableItems.length})`), width),
 						itemIndex: null,
 					});
 					for (const entry of availableItems) {
@@ -198,20 +207,19 @@ async function openSkillsMenu(
 					: state.repoOnly;
 
 				if (installedOnly && filteredRepoOnly.length > 0) {
-					rows.push({ text: "", itemIndex: null });
+					rows.push({ text: '', itemIndex: null });
 					rows.push({
 						text: truncateToWidth(
-							theme.fg("dim", `Project-only in ${state.project.targetDir} (untouched)`),
+							theme.fg('dim', `Project-only in ${state.project.targetDir} (untouched)`),
 							width,
 						),
 						itemIndex: null,
 					});
 					for (const item of filteredRepoOnly) {
-						const suffix =
-							item.name !== item.dirName ? ` (${item.dirName})` : "";
+						const suffix = item.name !== item.dirName ? ` (${item.dirName})` : '';
 						rows.push({
 							text: truncateToWidth(
-								`  ${theme.fg("dim", "[repo]")} ${theme.fg("dim", `${item.name}${suffix}`)}`,
+								`  ${theme.fg('dim', '[repo]')} ${theme.fg('dim', `${item.name}${suffix}`)}`,
 								width,
 							),
 							itemIndex: null,
@@ -220,11 +228,11 @@ async function openSkillsMenu(
 				} else if (!installedOnly && !filterText.trim()) {
 					const label =
 						state.repoOnly.length === 1
-							? "1 project-only skill untouched"
+							? '1 project-only skill untouched'
 							: `${state.repoOnly.length} project-only skills untouched`;
-					rows.push({ text: "", itemIndex: null });
+					rows.push({ text: '', itemIndex: null });
 					rows.push({
-						text: truncateToWidth(`  ${theme.fg("dim", label)}`, width),
+						text: truncateToWidth(`  ${theme.fg('dim', label)}`, width),
 						itemIndex: null,
 					});
 				}
@@ -243,34 +251,34 @@ async function openSkillsMenu(
 			if (tracking !== undefined) {
 				if (state.project.isGitRepo) {
 					metaParts.push(
-						tracking === "tracked"
-							? "selected: tracked (copy, committed in git)"
-							: "selected: local (.git/info/exclude)",
+						tracking === 'tracked'
+							? 'selected: tracked (copy, committed in git)'
+							: 'selected: local (.git/info/exclude)',
 					);
 				} else {
-					metaParts.push("selected");
+					metaParts.push('selected');
 				}
 			} else {
-				metaParts.push("not installed");
+				metaParts.push('not installed');
 			}
 			if (entry.installed !== null) {
 				metaParts.push(`on disk: ${entry.installed.kind}`);
 			}
-			rows.push(truncateToWidth(theme.fg("dim", metaParts.join(" · ")), width));
-			rows.push(truncateToWidth(theme.fg("dim", entry.skill.sourcePath), width));
-			rows.push(theme.fg("dim", "-".repeat(Math.min(width, 40))));
+			rows.push(truncateToWidth(theme.fg('dim', metaParts.join(' · ')), width));
+			rows.push(truncateToWidth(theme.fg('dim', entry.skill.sourcePath), width));
+			rows.push(theme.fg('dim', '-'.repeat(Math.min(width, 40))));
 
 			if (entry.skill.description) {
 				for (const wrapped of wrapTextWithAnsi(entry.skill.description, width)) {
-					rows.push(truncateToWidth(theme.fg("dim", wrapped), width));
+					rows.push(truncateToWidth(theme.fg('dim', wrapped), width));
 				}
-				rows.push("");
+				rows.push('');
 			}
 
-			const bodyText = entry.skill.body || "(empty SKILL.md body)";
+			const bodyText = entry.skill.body || '(empty SKILL.md body)';
 			for (const line of bodyText.split(/\r?\n/)) {
-				if (line === "") {
-					rows.push("");
+				if (line === '') {
+					rows.push('');
 					continue;
 				}
 				for (const wrapped of wrapTextWithAnsi(line, width)) {
@@ -302,9 +310,9 @@ async function openSkillsMenu(
 			const below = lines.length - (s + view);
 			return {
 				out: [
-					above > 0 ? theme.fg("dim", `  ↑ ${above} more`) : "",
+					above > 0 ? theme.fg('dim', `  ↑ ${above} more`) : '',
 					...visible,
-					below > 0 ? theme.fg("dim", `  ↓ ${below} more`) : "",
+					below > 0 ? theme.fg('dim', `  ↓ ${below} more`) : '',
 				],
 				scroll: s,
 			};
@@ -314,12 +322,12 @@ async function openSkillsMenu(
 			render(width: number): string[] {
 				const visible = getVisibleEntries();
 				clampCursor(visible.length);
-				const previewEntry = mode === "preview" ? visible[cursor] : undefined;
-				if (mode === "preview" && !previewEntry) {
-					mode = "list";
+				const previewEntry = mode === 'preview' ? visible[cursor] : undefined;
+				if (mode === 'preview' && !previewEntry) {
+					mode = 'list';
 				}
 
-				const showFilterLine = mode === "filter" || filterText !== "";
+				const showFilterLine = mode === 'filter' || filterText !== '';
 				const chromeLines = showFilterLine ? 8 : 7;
 				const maxView = Math.max(5, tui.terminal.rows - chromeLines - 3);
 
@@ -334,7 +342,7 @@ async function openSkillsMenu(
 					content = v.out;
 					previewScroll = v.scroll;
 					title = `Preview: ${previewEntry.skill.name}`;
-					hints = "↑↓ scroll • Tab/Esc back";
+					hints = '↑↓ scroll • Tab/Esc back';
 				} else {
 					const rows = buildListRows(visible, width);
 					const cursorRow =
@@ -348,50 +356,50 @@ async function openSkillsMenu(
 					content = v.out;
 					listScroll = v.scroll;
 
-					const viewTag = installedOnly ? ` ${theme.fg("accent", "[installed only]")}` : "";
+					const viewTag = installedOnly ? ` ${theme.fg('accent', '[installed only]')}` : '';
 					title = `Project skills (${state.project.targetDir}) · ${working.size}/${state.entries.length} selected`;
 
 					headerLines.push(
-						truncateToWidth(` ${theme.fg("accent", theme.bold(title))}${viewTag}`, width),
+						truncateToWidth(` ${theme.fg('accent', theme.bold(title))}${viewTag}`, width),
 					);
 
 					if (showFilterLine) {
-						const filterCursor = mode === "filter" ? theme.fg("accent", "_") : "";
+						const filterCursor = mode === 'filter' ? theme.fg('accent', '_') : '';
 						headerLines.push(
-							truncateToWidth(` ${theme.fg("dim", "Filter:")} ${filterText}${filterCursor}`, width),
+							truncateToWidth(` ${theme.fg('dim', 'Filter:')} ${filterText}${filterCursor}`, width),
 						);
 					}
 
-					if (mode === "filter") {
-						hints = "Type to filter • ↑↓ navigate • Enter done • Esc clear";
+					if (mode === 'filter') {
+						hints = 'Type to filter • ↑↓ navigate • Enter done • Esc clear';
 					} else {
-						const parts = ["↑↓ navigate", "Space toggle"];
-						if (state.project.isGitRepo) parts.push("t local/tracked");
-						parts.push(installedOnly ? "i all" : "i installed");
-						parts.push("/ filter", "Tab preview", "Enter apply", "Esc cancel");
-						hints = parts.join(" • ");
+						const parts = ['↑↓ navigate', 'Space toggle'];
+						if (state.project.isGitRepo) parts.push('t local/tracked');
+						parts.push(installedOnly ? 'i all' : 'i installed');
+						parts.push('/ filter', 'Tab preview', 'Enter apply', 'Esc cancel');
+						hints = parts.join(' • ');
 					}
 				}
 
-				if (mode === "preview") {
-					headerLines.push(truncateToWidth(` ${theme.fg("accent", theme.bold(title))}`, width));
+				if (mode === 'preview') {
+					headerLines.push(truncateToWidth(` ${theme.fg('accent', theme.bold(title))}`, width));
 				}
 
 				return [
-					theme.fg("accent", "─".repeat(width)),
+					theme.fg('accent', '─'.repeat(width)),
 					...headerLines,
-					"",
+					'',
 					...content,
-					"",
-					truncateToWidth(theme.fg("dim", ` ${hints}`), width),
-					theme.fg("accent", "─".repeat(width)),
+					'',
+					truncateToWidth(theme.fg('dim', ` ${hints}`), width),
+					theme.fg('accent', '─'.repeat(width)),
 				];
 			},
 			invalidate() {},
 			handleInput(data: string) {
 				if (isKeyRelease(data)) return;
 
-				if (matchesKey(data, Key.ctrl("c"))) {
+				if (matchesKey(data, Key.ctrl('c'))) {
 					done(false);
 					return;
 				}
@@ -399,11 +407,11 @@ async function openSkillsMenu(
 				const visible = getVisibleEntries();
 				clampCursor(visible.length);
 
-				if (mode === "preview") {
-					if (matchesKey(data, Key.up) || matchesKey(data, "k")) {
+				if (mode === 'preview') {
+					if (matchesKey(data, Key.up) || matchesKey(data, 'k')) {
 						previewScroll = Math.max(0, previewScroll - 1);
 						tui.requestRender();
-					} else if (matchesKey(data, Key.down) || matchesKey(data, "j")) {
+					} else if (matchesKey(data, Key.down) || matchesKey(data, 'j')) {
 						previewScroll++;
 						tui.requestRender();
 					} else if (matchesKey(data, Key.pageUp)) {
@@ -413,21 +421,21 @@ async function openSkillsMenu(
 						previewScroll += 10;
 						tui.requestRender();
 					} else if (matchesKey(data, Key.tab) || matchesKey(data, Key.escape)) {
-						mode = "list";
+						mode = 'list';
 						tui.requestRender();
 					}
 					return;
 				}
 
-				if (mode === "filter") {
+				if (mode === 'filter') {
 					if (matchesKey(data, Key.escape)) {
-						filterText = "";
+						filterText = '';
 						cursor = 0;
 						listScroll = 0;
-						mode = "list";
+						mode = 'list';
 						tui.requestRender();
 					} else if (matchesKey(data, Key.enter)) {
-						mode = "list";
+						mode = 'list';
 						tui.requestRender();
 					} else if (matchesKey(data, Key.up)) {
 						if (visible.length > 0) cursor = (cursor - 1 + visible.length) % visible.length;
@@ -437,7 +445,7 @@ async function openSkillsMenu(
 						tui.requestRender();
 					} else if (matchesKey(data, Key.tab)) {
 						if (visible.length > 0) {
-							mode = "preview";
+							mode = 'preview';
 							previewScroll = 0;
 							tui.requestRender();
 						}
@@ -446,8 +454,8 @@ async function openSkillsMenu(
 						cursor = 0;
 						listScroll = 0;
 						tui.requestRender();
-					} else if (matchesKey(data, Key.ctrl("u"))) {
-						filterText = "";
+					} else if (matchesKey(data, Key.ctrl('u'))) {
+						filterText = '';
 						cursor = 0;
 						listScroll = 0;
 						tui.requestRender();
@@ -463,10 +471,10 @@ async function openSkillsMenu(
 					return;
 				}
 
-				if (matchesKey(data, Key.up) || matchesKey(data, "k")) {
+				if (matchesKey(data, Key.up) || matchesKey(data, 'k')) {
 					if (visible.length > 0) cursor = (cursor - 1 + visible.length) % visible.length;
 					tui.requestRender();
-				} else if (matchesKey(data, Key.down) || matchesKey(data, "j")) {
+				} else if (matchesKey(data, Key.down) || matchesKey(data, 'j')) {
 					if (visible.length > 0) cursor = (cursor + 1) % visible.length;
 					tui.requestRender();
 				} else if (matchesKey(data, Key.space)) {
@@ -475,34 +483,34 @@ async function openSkillsMenu(
 					if (working.has(entry.skill.dirName)) {
 						working.delete(entry.skill.dirName);
 					} else {
-						working.set(entry.skill.dirName, "local");
+						working.set(entry.skill.dirName, 'local');
 					}
 					tui.requestRender();
-				} else if (matchesKey(data, "t") && state.project.isGitRepo) {
+				} else if (matchesKey(data, 't') && state.project.isGitRepo) {
 					const entry = visible[cursor];
 					if (!entry) return;
 					const current = working.get(entry.skill.dirName);
-					working.set(entry.skill.dirName, current === "tracked" ? "local" : "tracked");
+					working.set(entry.skill.dirName, current === 'tracked' ? 'local' : 'tracked');
 					tui.requestRender();
-				} else if (matchesKey(data, "i")) {
+				} else if (matchesKey(data, 'i')) {
 					installedOnly = !installedOnly;
 					cursor = 0;
 					listScroll = 0;
 					tui.requestRender();
 				} else if (matchesKey(data, Key.slash)) {
-					mode = "filter";
+					mode = 'filter';
 					tui.requestRender();
 				} else if (matchesKey(data, Key.tab)) {
 					if (visible.length > 0) {
-						mode = "preview";
+						mode = 'preview';
 						previewScroll = 0;
 						tui.requestRender();
 					}
 				} else if (matchesKey(data, Key.enter)) {
 					done(true);
 				} else if (matchesKey(data, Key.escape)) {
-					if (filterText !== "") {
-						filterText = "";
+					if (filterText !== '') {
+						filterText = '';
 						cursor = 0;
 						listScroll = 0;
 						tui.requestRender();
@@ -523,11 +531,11 @@ async function openSkillsMenu(
 }
 
 export default function (pi: ExtensionAPI) {
-	pi.registerCommand("skills", {
-		description: "Install or remove project skills from your personal skill library",
+	pi.registerCommand('skills', {
+		description: 'Install or remove project skills from your personal skill library',
 		handler: async (args, ctx) => {
-			if (!ctx.hasUI || ctx.mode !== "tui") {
-				ctx.ui.notify("Skill installer requires interactive TUI mode", "warning");
+			if (!ctx.hasUI || ctx.mode !== 'tui') {
+				ctx.ui.notify('Skill installer requires interactive TUI mode', 'warning');
 				return;
 			}
 
@@ -535,13 +543,13 @@ export default function (pi: ExtensionAPI) {
 				configPath: join(getAgentDir(), CONFIG_FILENAME),
 			});
 			if (!configResult.ok) {
-				ctx.ui.notify(configResult.error, "error");
+				ctx.ui.notify(configResult.error, 'error');
 				return;
 			}
 
 			const dirCheck = checkSkillsDir(configResult.config);
 			if (!dirCheck.ok) {
-				ctx.ui.notify(dirCheck.error, "error");
+				ctx.ui.notify(dirCheck.error, 'error');
 				return;
 			}
 
@@ -551,13 +559,13 @@ export default function (pi: ExtensionAPI) {
 			} catch (error) {
 				ctx.ui.notify(
 					`Failed to read skills library: ${error instanceof Error ? error.message : String(error)}`,
-					"error",
+					'error',
 				);
 				return;
 			}
 
 			if (librarySkills.length === 0) {
-				ctx.ui.notify(`No skills with SKILL.md found in ${dirCheck.dir}`, "warning");
+				ctx.ui.notify(`No skills with SKILL.md found in ${dirCheck.dir}`, 'warning');
 				return;
 			}
 
@@ -573,7 +581,7 @@ export default function (pi: ExtensionAPI) {
 			} catch (error) {
 				ctx.ui.notify(
 					`Failed to inspect project skills: ${error instanceof Error ? error.message : String(error)}`,
-					"error",
+					'error',
 				);
 				return;
 			}
@@ -583,15 +591,15 @@ export default function (pi: ExtensionAPI) {
 
 			const changes = planSkillChanges(state, desired, configResult.config);
 			if (changes.length === 0) {
-				ctx.ui.notify("No skill changes to apply", "info");
+				ctx.ui.notify('No skill changes to apply', 'info');
 				return;
 			}
 
 			const copiedToDelete = getCopiedPathsToDelete(changes);
 			if (copiedToDelete.length > 0) {
 				const ok = await ctx.ui.confirm(
-					"Remove copied skill directories?",
-					`This will delete copied files in ${project.targetDir}: ${copiedToDelete.join(", ")}. Continue?`,
+					'Remove copied skill directories?',
+					`This will delete copied files in ${project.targetDir}: ${copiedToDelete.join(', ')}. Continue?`,
 				);
 				if (!ok) return;
 			}
@@ -602,12 +610,12 @@ export default function (pi: ExtensionAPI) {
 			} catch (error) {
 				ctx.ui.notify(
 					`Failed to apply skill changes: ${error instanceof Error ? error.message : String(error)}`,
-					"error",
+					'error',
 				);
 				return;
 			}
 
-			ctx.ui.notify(formatSummary(summary, project.isGitRepo, project.targetDir), "info");
+			ctx.ui.notify(formatSummary(summary, project.isGitRepo, project.targetDir), 'info');
 			await ctx.reload();
 			return;
 		},

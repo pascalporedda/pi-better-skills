@@ -9,12 +9,12 @@ import {
 	statSync,
 	symlinkSync,
 	writeFileSync,
-} from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
-import { parseFrontmatter, type ExecResult } from "@earendil-works/pi-coding-agent";
-import type { InstallMode, ResolvedConfig } from "./config.ts";
+} from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { parseFrontmatter, type ExecResult } from '@earendil-works/pi-coding-agent';
+import type { InstallMode, ResolvedConfig } from './config.ts';
 
-export type TrackingState = "local" | "tracked";
+export type TrackingState = 'local' | 'tracked';
 export type InstallKind = InstallMode;
 
 export interface LibrarySkill {
@@ -55,18 +55,18 @@ export interface ProjectSkillsState {
 
 export type SkillChange =
 	| {
-			type: "install";
+			type: 'install';
 			skill: LibrarySkill;
 			tracking: TrackingState;
 			kind: InstallKind;
 	  }
 	| {
-			type: "remove";
+			type: 'remove';
 			skill: LibrarySkill;
 			installed: InstalledEntry;
 	  }
 	| {
-			type: "update";
+			type: 'update';
 			skill: LibrarySkill;
 			installed: InstalledEntry;
 			tracking: TrackingState;
@@ -88,49 +88,54 @@ export type ExecFn = (
 	options?: { cwd?: string },
 ) => Promise<ExecResult>;
 
-const COPY_SKIP_NAMES = new Set([".venv", "__pycache__", ".DS_Store", ".git"]);
+const COPY_SKIP_NAMES = new Set(['.venv', '__pycache__', '.DS_Store', '.git']);
 
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
-	return error instanceof Error && "code" in error;
+	return error instanceof Error && 'code' in error;
 }
 
-function parseSkillFile(skillFilePath: string, fallbackName: string): {
+function parseSkillFile(
+	skillFilePath: string,
+	fallbackName: string,
+): {
 	name: string;
 	description: string;
 	body: string;
 } {
-	const raw = readFileSync(skillFilePath, "utf8");
+	const raw = readFileSync(skillFilePath, 'utf8');
 	const { frontmatter, body } = parseFrontmatter<{ name?: unknown; description?: unknown }>(raw);
 	const name =
-		typeof frontmatter.name === "string" && frontmatter.name.trim() !== ""
+		typeof frontmatter.name === 'string' && frontmatter.name.trim() !== ''
 			? frontmatter.name.trim()
 			: fallbackName;
 	const description =
-		typeof frontmatter.description === "string"
-			? frontmatter.description.replace(/\s+/g, " ").trim()
-			: "";
+		typeof frontmatter.description === 'string'
+			? frontmatter.description.replace(/\s+/g, ' ').trim()
+			: '';
 	return { name, description, body: body.trim() };
 }
 
 export function loadLibrarySkills(skillsDir: string): LibrarySkill[] {
 	const skills: LibrarySkill[] = [];
 	for (const entryName of readdirSync(skillsDir)) {
-		if (entryName.startsWith(".")) continue;
+		if (entryName.startsWith('.')) continue;
 		const sourcePath = join(skillsDir, entryName);
 
 		try {
 			if (!statSync(sourcePath).isDirectory()) continue;
 		} catch (error) {
-			if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) continue;
+			if (isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR'))
+				continue;
 			throw error;
 		}
 
-		const skillFile = join(sourcePath, "SKILL.md");
+		const skillFile = join(sourcePath, 'SKILL.md');
 		let parsed: { name: string; description: string; body: string };
 		try {
 			parsed = parseSkillFile(skillFile, entryName);
 		} catch (error) {
-			if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) continue;
+			if (isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR'))
+				continue;
 			throw error;
 		}
 
@@ -145,7 +150,7 @@ export function loadLibrarySkills(skillsDir: string): LibrarySkill[] {
 
 	return skills.sort(
 		(a, b) =>
-			a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+			a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
 			a.dirName.localeCompare(b.dirName),
 	);
 }
@@ -160,14 +165,14 @@ export async function resolveProjectContext(
 	let excludeFile: string | null = null;
 
 	try {
-		const topLevel = await exec("git", ["rev-parse", "--show-toplevel"], { cwd });
-		if (topLevel.code === 0 && topLevel.stdout.trim() !== "") {
+		const topLevel = await exec('git', ['rev-parse', '--show-toplevel'], { cwd });
+		if (topLevel.code === 0 && topLevel.stdout.trim() !== '') {
 			projectRoot = topLevel.stdout.trim();
 			isGitRepo = true;
-			const excludeRes = await exec("git", ["rev-parse", "--git-path", "info/exclude"], {
+			const excludeRes = await exec('git', ['rev-parse', '--git-path', 'info/exclude'], {
 				cwd: projectRoot,
 			});
-			if (excludeRes.code === 0 && excludeRes.stdout.trim() !== "") {
+			if (excludeRes.code === 0 && excludeRes.stdout.trim() !== '') {
 				excludeFile = resolve(projectRoot, excludeRes.stdout.trim());
 			}
 		}
@@ -178,14 +183,14 @@ export async function resolveProjectContext(
 	return {
 		projectRoot,
 		targetDir,
-		targetRoot: join(projectRoot, ...targetDir.split("/")),
+		targetRoot: join(projectRoot, ...targetDir.split('/')),
 		isGitRepo,
 		excludeFile,
 	};
 }
 
 function normalizeExcludePattern(line: string): string {
-	return line.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+	return line.trim().replace(/^\/+/, '').replace(/\/+$/, '');
 }
 
 function readExcludeSet(excludeFile: string | null): Set<string> {
@@ -194,15 +199,15 @@ function readExcludeSet(excludeFile: string | null): Set<string> {
 
 	let raw: string;
 	try {
-		raw = readFileSync(excludeFile, "utf8");
+		raw = readFileSync(excludeFile, 'utf8');
 	} catch (error) {
-		if (isErrnoException(error) && error.code === "ENOENT") return patterns;
+		if (isErrnoException(error) && error.code === 'ENOENT') return patterns;
 		throw error;
 	}
 
 	for (const line of raw.split(/\r?\n/)) {
 		const trimmed = line.trim();
-		if (!trimmed || trimmed.startsWith("#")) continue;
+		if (!trimmed || trimmed.startsWith('#')) continue;
 		patterns.add(normalizeExcludePattern(trimmed));
 	}
 	return patterns;
@@ -217,21 +222,21 @@ function updateExcludeFile(
 	const removeSet = new Set([...toRemove].map(normalizeExcludePattern));
 	if (addList.length === 0 && removeSet.size === 0) return;
 
-	let existing = "";
+	let existing = '';
 	try {
-		existing = readFileSync(excludeFile, "utf8");
+		existing = readFileSync(excludeFile, 'utf8');
 	} catch (error) {
-		if (!isErrnoException(error) || error.code !== "ENOENT") throw error;
+		if (!isErrnoException(error) || error.code !== 'ENOENT') throw error;
 	}
 
-	const rawLines = existing === "" ? [] : existing.replace(/\r?\n$/, "").split(/\r?\n/);
+	const rawLines = existing === '' ? [] : existing.replace(/\r?\n$/, '').split(/\r?\n/);
 	const keptLines: string[] = [];
 	const remainingPatterns = new Set<string>();
 	let changed = false;
 
 	for (const line of rawLines) {
 		const trimmed = line.trim();
-		if (trimmed && !trimmed.startsWith("#")) {
+		if (trimmed && !trimmed.startsWith('#')) {
 			const normalized = normalizeExcludePattern(trimmed);
 			if (removeSet.has(normalized)) {
 				changed = true;
@@ -252,8 +257,8 @@ function updateExcludeFile(
 	if (!changed) return;
 
 	mkdirSync(dirname(excludeFile), { recursive: true });
-	const output = keptLines.length === 0 ? "" : `${keptLines.join("\n")}\n`;
-	writeFileSync(excludeFile, output, "utf8");
+	const output = keptLines.length === 0 ? '' : `${keptLines.join('\n')}\n`;
+	writeFileSync(excludeFile, output, 'utf8');
 }
 
 function scanInstalledEntries(project: ProjectContext): InstalledEntry[] {
@@ -261,7 +266,7 @@ function scanInstalledEntries(project: ProjectContext): InstalledEntry[] {
 	try {
 		names = readdirSync(project.targetRoot);
 	} catch (error) {
-		if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+		if (isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
 			return [];
 		}
 		throw error;
@@ -271,31 +276,31 @@ function scanInstalledEntries(project: ProjectContext): InstalledEntry[] {
 	const installed: InstalledEntry[] = [];
 
 	for (const entryName of names) {
-		if (entryName.startsWith(".")) continue;
+		if (entryName.startsWith('.')) continue;
 		const entryPath = join(project.targetRoot, entryName);
 		const stat = lstatSync(entryPath);
 
 		let kind: InstallKind;
 		if (stat.isSymbolicLink()) {
-			kind = "symlink";
+			kind = 'symlink';
 		} else if (stat.isDirectory()) {
-			kind = "copy";
+			kind = 'copy';
 		} else {
 			continue;
 		}
 
 		let parsedName = entryName;
 		try {
-			parsedName = parseSkillFile(join(entryPath, "SKILL.md"), entryName).name;
+			parsedName = parseSkillFile(join(entryPath, 'SKILL.md'), entryName).name;
 		} catch (error) {
-			if (!isErrnoException(error) || (error.code !== "ENOENT" && error.code !== "ENOTDIR")) {
+			if (!isErrnoException(error) || (error.code !== 'ENOENT' && error.code !== 'ENOTDIR')) {
 				throw error;
 			}
 		}
 
 		const excludePattern = `${project.targetDir}/${entryName}`;
 		const excluded = project.isGitRepo && excludeSet.has(excludePattern);
-		const tracking: TrackingState = project.isGitRepo ? (excluded ? "local" : "tracked") : "local";
+		const tracking: TrackingState = project.isGitRepo ? (excluded ? 'local' : 'tracked') : 'local';
 
 		installed.push({
 			dirName: entryName,
@@ -309,7 +314,7 @@ function scanInstalledEntries(project: ProjectContext): InstalledEntry[] {
 
 	return installed.sort(
 		(a, b) =>
-			a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+			a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
 			a.dirName.localeCompare(b.dirName),
 	);
 }
@@ -337,9 +342,7 @@ export function loadProjectSkillsState(
 		const byName = installedList.find(
 			(item) =>
 				!claimed.has(item.dirName) &&
-				(item.name === skill.name ||
-					item.dirName === skill.name ||
-					item.name === skill.dirName),
+				(item.name === skill.name || item.dirName === skill.name || item.name === skill.dirName),
 		);
 		if (byName) {
 			claimed.add(byName.dirName);
@@ -362,7 +365,7 @@ function desiredInstallKind(
 	tracking: TrackingState,
 	defaultMode: InstallMode,
 ): InstallKind {
-	if (isGitRepo && tracking === "tracked") return "copy";
+	if (isGitRepo && tracking === 'tracked') return 'copy';
 	return defaultMode;
 }
 
@@ -378,7 +381,7 @@ export function planSkillChanges(
 
 		if (entry.installed === null && wantedTracking !== null) {
 			changes.push({
-				type: "install",
+				type: 'install',
 				skill: entry.skill,
 				tracking: wantedTracking,
 				kind: desiredInstallKind(state.project.isGitRepo, wantedTracking, config.mode),
@@ -388,7 +391,7 @@ export function planSkillChanges(
 
 		if (entry.installed !== null && wantedTracking === null) {
 			changes.push({
-				type: "remove",
+				type: 'remove',
 				skill: entry.skill,
 				installed: entry.installed,
 			});
@@ -403,7 +406,7 @@ export function planSkillChanges(
 		) {
 			const kind = desiredInstallKind(true, wantedTracking, config.mode);
 			changes.push({
-				type: "update",
+				type: 'update',
 				skill: entry.skill,
 				installed: entry.installed,
 				tracking: wantedTracking,
@@ -419,12 +422,12 @@ export function planSkillChanges(
 export function getCopiedPathsToDelete(changes: readonly SkillChange[]): string[] {
 	const paths: string[] = [];
 	for (const change of changes) {
-		if (change.type === "remove" && change.installed.kind === "copy") {
+		if (change.type === 'remove' && change.installed.kind === 'copy') {
 			paths.push(`${change.installed.dirName}`);
 		} else if (
-			change.type === "update" &&
+			change.type === 'update' &&
 			change.replaceFiles &&
-			change.installed.kind === "copy"
+			change.installed.kind === 'copy'
 		) {
 			paths.push(`${change.installed.dirName}`);
 		}
@@ -434,8 +437,8 @@ export function getCopiedPathsToDelete(changes: readonly SkillChange[]): string[
 
 function writeSkillEntry(sourcePath: string, destPath: string, kind: InstallKind): void {
 	mkdirSync(dirname(destPath), { recursive: true });
-	if (kind === "symlink") {
-		symlinkSync(sourcePath, destPath, "dir");
+	if (kind === 'symlink') {
+		symlinkSync(sourcePath, destPath, 'dir');
 		return;
 	}
 	cpSync(sourcePath, destPath, {
@@ -446,7 +449,7 @@ function writeSkillEntry(sourcePath: string, destPath: string, kind: InstallKind
 }
 
 function pruneEmptyTargetDirs(project: ProjectContext): void {
-	const segments = project.targetDir.split("/");
+	const segments = project.targetDir.split('/');
 	for (let depth = segments.length; depth >= 1; depth--) {
 		const dirPath = join(project.projectRoot, ...segments.slice(0, depth));
 		try {
@@ -456,7 +459,7 @@ function pruneEmptyTargetDirs(project: ProjectContext): void {
 				break;
 			}
 		} catch (error) {
-			if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+			if (isErrnoException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
 				continue;
 			}
 			break;
@@ -480,12 +483,12 @@ export function applySkillChanges(
 	const excludeRemove: string[] = [];
 
 	for (const change of changes) {
-		if (change.type === "install") {
+		if (change.type === 'install') {
 			const destPath = join(project.targetRoot, change.skill.dirName);
 			writeSkillEntry(change.skill.sourcePath, destPath, change.kind);
 			if (project.isGitRepo) {
 				const pattern = `${project.targetDir}/${change.skill.dirName}`;
-				if (change.tracking === "local") {
+				if (change.tracking === 'local') {
 					excludeAdd.push(pattern);
 					summary.installedLocal++;
 				} else {
@@ -497,7 +500,7 @@ export function applySkillChanges(
 			continue;
 		}
 
-		if (change.type === "remove") {
+		if (change.type === 'remove') {
 			rmSync(change.installed.path, { recursive: true, force: true });
 			if (project.isGitRepo) {
 				excludeRemove.push(`${project.targetDir}/${change.installed.dirName}`);
@@ -516,11 +519,9 @@ export function applySkillChanges(
 		}
 
 		if (project.isGitRepo) {
-			const activeDirName = change.replaceFiles
-				? change.skill.dirName
-				: change.installed.dirName;
+			const activeDirName = change.replaceFiles ? change.skill.dirName : change.installed.dirName;
 			const pattern = `${project.targetDir}/${activeDirName}`;
-			if (change.tracking === "local") {
+			if (change.tracking === 'local') {
 				excludeAdd.push(pattern);
 			} else {
 				excludeRemove.push(pattern);

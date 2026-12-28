@@ -60,16 +60,16 @@ You can also pass an initial search query, for example `/skills ts`.
 
 ## Controls
 
-| Key | Action |
-|---|---|
-| `↑` / `↓` or `j` / `k` | Move selection |
-| `Space` | Toggle install on/off (defaults to `local` in git repos) |
-| `t` | Toggle `local` vs `tracked` on a skill in git repos |
-| `i` | Filter to already-installed skills only (press again for all) |
-| `/` | Fuzzy-filter skills by name or description (`Enter` done, `Esc` clear) |
-| `Tab` | Preview the highlighted `SKILL.md` (`Tab` or `Esc` to go back) |
-| `Enter` | Apply changes and reload Pi |
-| `Esc` | Clear active filter, or cancel |
+| Key                    | Action                                                                 |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `↑` / `↓` or `j` / `k` | Move selection                                                         |
+| `Space`                | Toggle install on/off (defaults to `local` in git repos)               |
+| `t`                    | Toggle `local` vs `tracked` on a skill in git repos                    |
+| `i`                    | Filter to already-installed skills only (press again for all)          |
+| `/`                    | Fuzzy-filter skills by name or description (`Enter` done, `Esc` clear) |
+| `Tab`                  | Preview the highlighted `SKILL.md` (`Tab` or `Esc` to go back)         |
+| `Enter`                | Apply changes and reload Pi                                            |
+| `Esc`                  | Clear active filter, or cancel                                         |
 
 ### Re-invoking `/skills`
 
@@ -94,27 +94,28 @@ All defaults work with no config file. To customize, create `pi-better-skills.js
 
 ```json
 {
-  "skillsDir": "~/.config/agent-skills",
-  "targetDir": ".agents/skills",
-  "mode": "symlink"
+	"skillsDir": "~/.config/agent-skills",
+	"targetDir": ".agents/skills",
+	"mode": "symlink"
 }
 ```
 
-| Field | Default | Notes |
-|---|---|---|
+| Field       | Default                                                     | Notes                                                                                                          |
+| ----------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `skillsDir` | `$XDG_CONFIG_HOME/agent-skills` or `~/.config/agent-skills` | Personal skill library directory. Supports absolute paths, `~/`, or paths relative to `pi-better-skills.json`. |
-| `targetDir` | `.agents/skills` | Relative path inside the project root (for example `.pi/skills` for Pi-only installs). |
-| `mode` | `"symlink"` | `"symlink"` or `"copy"` for local/non-git installs. Tracked git skills are always copied. |
+| `targetDir` | `.agents/skills`                                            | Relative path inside the project root (for example `.pi/skills` for Pi-only installs).                         |
+| `mode`      | `"symlink"`                                                 | `"symlink"` or `"copy"` for local/non-git installs. Tracked git skills are always copied.                      |
 
 Configuration errors (invalid JSON, unknown keys, missing `skillsDir`, or a `targetDir` outside the project root) are reported explicitly and never silently fall back to defaults. The extension never creates `skillsDir` for you.
 
 ## Development
 
-Requires Node.js 22.19 or newer.
+The repo uses [Vite+](https://viteplus.dev) (`vp`) with pnpm. Node 26 is pinned in `.node-version`.
 
 ```bash
-npm install
-npm run check
+vp install
+vp check
+vp test run
 pi -e .
 ```
 
